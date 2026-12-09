@@ -1,0 +1,74 @@
+---
+title: "Investigating US Water Quality Data"
+author: "Michael Hockey"
+output: html_document
+---
+
+## 1. Introduction
+
+### 1.1 The Data
+
+The data that I am using for this project is US water quality data by zip code from 2021-2026. The variable of interest is the number of water based health violations per zipcode. The data set contains information on the amount of lead, copper, water source, and geolocation data.   
+
+### 1.2 My Goal
+
+My goal for this project is to find the factors that lead to an abnormal amount of health violations whether it be from some of the minerals and contaminants in the water or the governing bodies of the water treatment facilities. To do this I will first conduct some exploratory analysis to see if there is any strangeness or any patterns in the data.
+
+## 2. Exploratory Analysis
+
+### 2.1 States
+
+Starting my analysis I wanted to see if there were any states that had particularly poor water safety. To do this I counted the number of violations in each state and divided by the number of zipcodes in each state to account for states of different sizes. To get a more general view I also wanted to see if different regions in the USA had worse water safety than others.
+
+#### 2.1.1 Plots
+
+![Left](vis/states.png){width=49%} ![Right](vis/state_group.png){width=49%}
+<center>
+![Figure: Top Left is a histogram of total violations per zipcode against the state. Top Right is a histogram of total violations per zipcode against the region. Bottom is a ranking of the top 5 most prevalent contaminants per region](vis/contam_region.png){width=80%}
+</center>
+#### 2.1.2 Analysis of Plots
+
+I feel as though both the health violations per state and health violations by region tell a similar story. The Southwest region has significantly more health violations related to water as compared to the rest of the USA; with the majority of the violations coming from Oklahoma, Texas, and Arizona. 
+
+Could this difference be due to more harmful chemicals being prevalent in the South-West? To check this I made a rankings plot of the 5 most common contaminants in each region. I think it is interesting that the appearance of haloacetic acids almost follows the exact same pattern as the health violations by region. This could be a possible reason that the South-West incurs more safety violations.
+
+### 2.2 Chemicals
+
+I also wanted to check the relationship the contaminants and chemicals have with the number of total violations. If there exists a significant relationship the number of violations could be modeled.
+
+#### 2.2.1 Plots
+
+![Left](vis/lead.png){width=49%} ![Right](vis/contam.png){width=49%}
+
+#### 2.2.2 Analysis of Plots
+
+It is clear to see from the plot of log(lead_level) that does not exist a linear relationship between it and the number of violations a zipcode receives. Looking at the plot of number of contaminants against total violations, there does seem to exist a slight linear relationship. 
+
+The relationship between contaminant count and total violations makes sense to me. What is a little confusing is how lead level does not have a linear relationship. Further investigation is required.
+
+#### 2.2.3 Regression Analysis
+
+To confirm what I was seeing I ran a Multiple Linear regression model with two variables: Lead level and Number of violations. This was the output of that regression model,
+```{r,echo=FALSE,warning=FALSE,message=FALSE}
+library(ggplot2)
+library(tidyverse)
+library(dplyr)
+
+data <- read.csv("data/zipcheckup-water-quality.csv")
+
+data <- data %>%
+  filter(water_data_available != "false")
+
+chems <- data %>% 
+  select(water_source, pwsid, total_violations, lead_level_mg_l,
+         radon_zone, contaminant_count, health_contaminant_names, city) %>%
+  distinct(pwsid, .keep_all = TRUE)
+reg_data <- chems %>% 
+  filter(!is.na(lead_level_mg_l))
+
+md <- lm(total_violations ~ lead_level_mg_l + contaminant_count, data=reg_data)
+
+summary(md)
+```
+
+We can see here what we saw in the graphs is confirmed. There is an existence of a linear relationship between contaminant count and total violations (confirmed by the low p-value and std. error). Looking a lead level while the p-value seems to be low the std. error is quite large with respect to the magnitude of its beta estimate, this leads me to believe that there does not exist a linear relationship.
